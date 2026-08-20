@@ -142,6 +142,12 @@
       gap: 15px;
     }
 
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+    }
+
     .full {
       grid-column: 1 / -1;
     }
@@ -187,7 +193,7 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 1100px;
+      min-width: 1350px;
     }
 
     th {
@@ -237,7 +243,7 @@
     }
 
     @media (max-width: 700px) {
-      .grid {
+      .grid, .grid-3 {
         grid-template-columns: 1fr;
       }
 
@@ -319,8 +325,10 @@
             <option value="">-- Pilih Jenis Nilai --</option>
             <option value="tugas1">Tugas 1</option>
             <option value="tugas2">Tugas 2</option>
+            <option value="tugas3">Tugas 3</option>
             <option value="uh1">UH 1</option>
             <option value="uh2">UH 2</option>
+            <option value="uh3">UH 3</option>
             <option value="uas">UAS</option>
           </select>
         </div>
@@ -332,7 +340,7 @@
       </div>
 
       <div id="batasInfo" class="info">
-        Pilih kelas untuk melihat batas siswa.
+        Pilih kelas untuk mulai mengisi nilai.
       </div>
 
       <button id="btnSimpan">Simpan Nilai</button>
@@ -381,8 +389,40 @@ Fatimah Zahra"></textarea>
       </div>
 
       <div class="search-box">
-        <label>Cari Nama Siswa</label>
-        <input id="cari" type="text" placeholder="Ketik nama siswa...">
+        <h2>Lihat &amp; Cari Data Nilai</h2>
+        <p class="subtitle">
+          Pakai filter di bawah supaya tabel tidak numpuk — bisa lihat per kelas saja, per mata pelajaran saja, atau kombinasi keduanya. Kosongkan filter untuk melihat semua.
+        </p>
+
+        <div class="grid-3">
+          <div>
+            <label>Filter Kelas</label>
+            <select id="filterKelas">
+              <option value="">Semua Kelas</option>
+              <option value="4A">4A</option>
+              <option value="4B">4B</option>
+              <option value="5">5</option>
+              <option value="6">6</option>
+            </select>
+          </div>
+
+          <div>
+            <label>Filter Mata Pelajaran</label>
+            <select id="filterMapel">
+              <option value="">Semua Mata Pelajaran</option>
+              <option value="Bahasa Indonesia">Bahasa Indonesia</option>
+              <option value="Aqidah Akhlak">Aqidah Akhlak</option>
+              <option value="SKI">SKI</option>
+              <option value="Fiqh">Fiqh</option>
+              <option value="Quran Hadits">Quran Hadits</option>
+            </select>
+          </div>
+
+          <div>
+            <label>Cari Nama Siswa</label>
+            <input id="cari" type="text" placeholder="Ketik nama siswa...">
+          </div>
+        </div>
       </div>
 
       <div class="table-wrap">
@@ -395,8 +435,10 @@ Fatimah Zahra"></textarea>
               <th>Mata Pelajaran</th>
               <th>Tugas 1</th>
               <th>Tugas 2</th>
+              <th>Tugas 3</th>
               <th>UH 1</th>
               <th>UH 2</th>
+              <th>UH 3</th>
               <th>UAS</th>
               <th>Nilai Akhir</th>
               <th>Kategori</th>
@@ -419,8 +461,10 @@ Fatimah Zahra"></textarea>
       <select id="editJenisNilai">
         <option value="tugas1">Tugas 1</option>
         <option value="tugas2">Tugas 2</option>
+        <option value="tugas3">Tugas 3</option>
         <option value="uh1">UH 1</option>
         <option value="uh2">UH 2</option>
+        <option value="uh3">UH 3</option>
         <option value="uas">UAS</option>
       </select>
 
@@ -465,12 +509,7 @@ Fatimah Zahra"></textarea>
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    const batasSiswa = {
-      "4A": 20,
-      "4B": 17,
-      "5": 28,
-      "6": 12
-    };
+    // Catatan: tidak ada batas jumlah siswa per kelas.
 
     const mapelKelas = {
       "4A": ["Bahasa Indonesia"],
@@ -493,6 +532,8 @@ Fatimah Zahra"></textarea>
     const nilai = document.getElementById("nilai");
     const tabelNilai = document.getElementById("tabelNilai");
     const cari = document.getElementById("cari");
+    const filterKelas = document.getElementById("filterKelas");
+    const filterMapel = document.getElementById("filterMapel");
     const batasInfo = document.getElementById("batasInfo");
     const appMessage = document.getElementById("appMessage");
 
@@ -531,8 +572,10 @@ Fatimah Zahra"></textarea>
       const daftar = [
         data.tugas1,
         data.tugas2,
+        data.tugas3,
         data.uh1,
         data.uh2,
+        data.uh3,
         data.uas
       ]
         .filter(n => n !== null && n !== undefined && n !== "" && !isNaN(n))
@@ -559,10 +602,10 @@ Fatimah Zahra"></textarea>
 
         if (infoElement) {
           infoElement.textContent =
-            `Kelas ${kelasDipilih} memiliki maksimal ${batasSiswa[kelasDipilih]} siswa.`;
+            `Kelas ${kelasDipilih} dipilih. Tidak ada batas jumlah siswa.`;
         }
       } else if (infoElement) {
-        infoElement.textContent = "Pilih kelas untuk melihat batas siswa.";
+        infoElement.textContent = "Pilih kelas untuk mulai mengisi nilai.";
       }
     }
 
@@ -587,15 +630,19 @@ Fatimah Zahra"></textarea>
 
     function tampilTabel() {
       const kata = cari.value.toLowerCase().trim();
+      const kelasFilter = filterKelas.value;
+      const mapelFilter = filterMapel.value;
 
       const dataFilter = semuaData.filter(item =>
-        item.nama.toLowerCase().includes(kata)
+        item.nama.toLowerCase().includes(kata) &&
+        (kelasFilter === "" || item.kelas === kelasFilter) &&
+        (mapelFilter === "" || item.mapel === mapelFilter)
       );
 
       if (dataFilter.length === 0) {
         tabelNilai.innerHTML = `
           <tr>
-            <td colspan="12">Belum ada data siswa.</td>
+            <td colspan="14">Tidak ada data yang cocok dengan filter/pencarian ini.</td>
           </tr>
         `;
         return;
@@ -614,8 +661,10 @@ Fatimah Zahra"></textarea>
             <td>${item.mapel}</td>
             <td>${formatNilai(item.tugas1)}</td>
             <td>${formatNilai(item.tugas2)}</td>
+            <td>${formatNilai(item.tugas3)}</td>
             <td>${formatNilai(item.uh1)}</td>
             <td>${formatNilai(item.uh2)}</td>
+            <td>${formatNilai(item.uh3)}</td>
             <td>${formatNilai(item.uas)}</td>
             <td class="nilai-akhir">${rata === null ? "-" : rata.toFixed(2)}</td>
             <td>${kategoriNilai(rata)}</td>
@@ -626,16 +675,6 @@ Fatimah Zahra"></textarea>
           </tr>
         `;
       });
-    }
-
-    function jumlahSiswaKelas(kelasDipilih) {
-      const siswaUnik = new Set(
-        semuaData
-          .filter(item => item.kelas === kelasDipilih)
-          .map(item => item.nama.trim().toLowerCase())
-      );
-
-      return siswaUnik.size;
     }
 
     async function simpanNilai() {
@@ -669,25 +708,16 @@ Fatimah Zahra"></textarea>
 
         tampilPesan(appMessage, "Nilai siswa berhasil diperbarui.");
       } else {
-        const jumlah = jumlahSiswaKelas(kelasDipilih);
-
-        if (jumlah >= batasSiswa[kelasDipilih]) {
-          tampilPesan(
-            appMessage,
-            `Kelas ${kelasDipilih} sudah mencapai batas maksimal ${batasSiswa[kelasDipilih]} siswa.`,
-            "error"
-          );
-          return;
-        }
-
         const dataBaru = {
           nama: namaSiswa,
           kelas: kelasDipilih,
           mapel: mapelDipilih,
           tugas1: null,
           tugas2: null,
+          tugas3: null,
           uh1: null,
           uh2: null,
+          uh3: null,
           uas: null,
           dibuatPada: new Date().toISOString()
         };
@@ -725,39 +755,18 @@ Fatimah Zahra"></textarea>
       }
 
       const namaSudahAda = semuaData
-        .filter(item => item.kelas === kelasDipilih)
+        .filter(item => item.kelas === kelasDipilih && item.mapel === mapelDipilih)
         .map(item => item.nama.trim().toLowerCase());
 
       const daftarUnik = [...new Set(
         namaBaru.map(n => n.trim())
       )];
 
-      const siswaBaru = daftarUnik.filter(
-        n => !namaSudahAda.includes(n.toLowerCase())
-      );
-
-      const jumlahSekarang = jumlahSiswaKelas(kelasDipilih);
-
-      if (jumlahSekarang + siswaBaru.length > batasSiswa[kelasDipilih]) {
-        tampilPesan(
-          daftarMessage,
-          `Jumlah siswa melebihi batas kelas ${kelasDipilih}. Batasnya ${batasSiswa[kelasDipilih]} siswa.`,
-          "error"
-        );
-        return;
-      }
-
       let berhasil = 0;
       let sudahAda = 0;
 
       for (const namaSiswa of daftarUnik) {
-        const sudahAdaUntukMapel = semuaData.find(item =>
-          item.kelas === kelasDipilih &&
-          item.mapel === mapelDipilih &&
-          item.nama.trim().toLowerCase() === namaSiswa.toLowerCase()
-        );
-
-        if (sudahAdaUntukMapel) {
+        if (namaSudahAda.includes(namaSiswa.toLowerCase())) {
           sudahAda++;
           continue;
         }
@@ -768,8 +777,10 @@ Fatimah Zahra"></textarea>
           mapel: mapelDipilih,
           tugas1: null,
           tugas2: null,
+          tugas3: null,
           uh1: null,
           uh2: null,
+          uh3: null,
           uas: null,
           dibuatPada: new Date().toISOString()
         });
@@ -867,8 +878,10 @@ Fatimah Zahra"></textarea>
           "Mata Pelajaran": item.mapel,
           "Tugas 1": formatNilai(item.tugas1),
           "Tugas 2": formatNilai(item.tugas2),
+          "Tugas 3": formatNilai(item.tugas3),
           "UH 1": formatNilai(item.uh1),
           "UH 2": formatNilai(item.uh2),
+          "UH 3": formatNilai(item.uh3),
           "UAS": formatNilai(item.uas),
           "Nilai Akhir": rata === null ? "-" : Number(rata.toFixed(2)),
           "Kategori": kategoriNilai(rata)
@@ -934,6 +947,8 @@ Fatimah Zahra"></textarea>
     });
 
     cari.addEventListener("input", tampilTabel);
+    filterKelas.addEventListener("change", tampilTabel);
+    filterMapel.addEventListener("change", tampilTabel);
 
     onAuthStateChanged(auth, async (user) => {
       if (user) {
