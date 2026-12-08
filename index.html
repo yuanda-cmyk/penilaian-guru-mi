@@ -119,6 +119,14 @@
       background: #0f6e3a;
     }
 
+    .btn-pdf {
+      background: #d92d20;
+    }
+
+    .btn-pdf:hover {
+      background: #b42318;
+    }
+
     .topbar {
       display: flex;
       justify-content: space-between;
@@ -388,6 +396,41 @@ Fatimah Zahra"></textarea>
         <div id="daftarMessage"></div>
       </div>
 
+      <div class="fitur-box">
+        <h2>Download PDF per Mata Pelajaran</h2>
+        <p class="subtitle">
+          Pilih mata pelajaran yang mau dicetak. Kelas boleh dikosongkan untuk mengambil semua kelas yang punya mapel itu (tiap kelas di halaman terpisah).
+        </p>
+
+        <div class="grid">
+          <div>
+            <label>Mata Pelajaran</label>
+            <select id="mapelPdf">
+              <option value="">-- Pilih Mata Pelajaran --</option>
+              <option value="Bahasa Indonesia">Bahasa Indonesia</option>
+              <option value="Aqidah Akhlak">Aqidah Akhlak</option>
+              <option value="SKI">SKI</option>
+              <option value="Fiqh">Fiqh</option>
+              <option value="Quran Hadits">Quran Hadits</option>
+            </select>
+          </div>
+
+          <div>
+            <label>Kelas</label>
+            <select id="kelasPdf">
+              <option value="">Semua Kelas</option>
+              <option value="4A">4A</option>
+              <option value="4B">4B</option>
+              <option value="5">5</option>
+              <option value="6">6</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="btnDownloadPdf" class="btn-pdf">Download PDF</button>
+        <div id="pdfMessage"></div>
+      </div>
+
       <div class="search-box">
         <h2>Lihat &amp; Cari Data Nilai</h2>
         <p class="subtitle">
@@ -477,6 +520,8 @@ Fatimah Zahra"></textarea>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
@@ -541,6 +586,10 @@ Fatimah Zahra"></textarea>
     const mapelDaftar = document.getElementById("mapelDaftar");
     const daftarNama = document.getElementById("daftarNama");
     const daftarMessage = document.getElementById("daftarMessage");
+
+    const mapelPdf = document.getElementById("mapelPdf");
+    const kelasPdf = document.getElementById("kelasPdf");
+    const pdfMessage = document.getElementById("pdfMessage");
 
     const modalEditBg = document.getElementById("modalEditBg");
     const editInfo = document.getElementById("editInfo");
@@ -901,6 +950,88 @@ Fatimah Zahra"></textarea>
       );
     }
 
+    function downloadPDF() {
+      const mapelDipilih = mapelPdf.value;
+      const kelasDipilih = kelasPdf.value;
+
+      if (!mapelDipilih) {
+        tampilPesan(pdfMessage, "Pilih mata pelajaran dulu.", "error");
+        return;
+      }
+
+      const data = semuaData.filter(item =>
+        item.mapel === mapelDipilih &&
+        (kelasDipilih === "" || item.kelas === kelasDipilih)
+      );
+
+      if (data.length === 0) {
+        tampilPesan(pdfMessage, "Belum ada data untuk mapel/kelas ini.", "error");
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+
+      const tanggalCetak = new Date().toLocaleDateString("id-ID", {
+        day: "numeric", month: "long", year: "numeric"
+      });
+
+      const daftarKelas = [...new Set(data.map(item => item.kelas))];
+
+      daftarKelas.forEach((k, idx) => {
+        if (idx > 0) pdf.addPage();
+
+        const dataKelas = data.filter(item => item.kelas === k);
+
+        pdf.setFontSize(15);
+        pdf.setFont("helvetica", "bold");
+        pdf.text(`Daftar Nilai ${mapelDipilih}`, 14, 15);
+
+        pdf.setFontSize(11);
+        pdf.setFont("helvetica", "normal");
+        pdf.text(`Kelas ${k}  |  Dicetak: ${tanggalCetak}`, 14, 22);
+
+        const body = dataKelas.map((item, i) => {
+          const rata = hitungRata(item);
+          return [
+            i + 1,
+            item.nama,
+            formatNilai(item.tugas1),
+            formatNilai(item.tugas2),
+            formatNilai(item.tugas3),
+            formatNilai(item.uh1),
+            formatNilai(item.uh2),
+            formatNilai(item.uh3),
+            formatNilai(item.uas),
+            rata === null ? "-" : rata.toFixed(2),
+            kategoriNilai(rata)
+          ];
+        });
+
+        pdf.autoTable({
+          startY: 27,
+          head: [["No", "Nama Siswa", "Tugas 1", "Tugas 2", "Tugas 3", "UH 1", "UH 2", "UH 3", "UAS", "Nilai Akhir", "Kategori"]],
+          body: body,
+          theme: "grid",
+          styles: { fontSize: 9, cellPadding: 2, halign: "center", valign: "middle" },
+          headStyles: { fillColor: [214, 41, 125], textColor: 255 },
+          alternateRowStyles: { fillColor: [255, 247, 251] },
+          columnStyles: {
+            0: { cellWidth: 12 },
+            1: { halign: "left", cellWidth: 70 },
+            9: { fontStyle: "bold" }
+          }
+        });
+      });
+
+      const tanggal = new Date().toISOString().slice(0, 10);
+      const namaMapel = mapelDipilih.replace(/\s+/g, "_");
+      const namaKelas = kelasDipilih === "" ? "Semua_Kelas" : "Kelas_" + kelasDipilih;
+
+      pdf.save(`Nilai_${namaMapel}_${namaKelas}_${tanggal}.pdf`);
+      tampilPesan(pdfMessage, "PDF berhasil dibuat.");
+    }
+
     document.getElementById("btnLogin").addEventListener("click", async () => {
       loginMessage.textContent = "";
 
@@ -923,6 +1054,7 @@ Fatimah Zahra"></textarea>
     document.getElementById("btnHapusSemua").addEventListener("click", hapusSemuaData);
     document.getElementById("btnTambahDaftar").addEventListener("click", tambahDaftarSiswa);
     document.getElementById("btnDownloadExcel").addEventListener("click", downloadExcel);
+    document.getElementById("btnDownloadPdf").addEventListener("click", downloadPDF);
     document.getElementById("btnSimpanEdit").addEventListener("click", simpanEdit);
 
     document.getElementById("btnBatalEdit").addEventListener("click", () => {
